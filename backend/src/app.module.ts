@@ -13,6 +13,7 @@ import { AuditModule } from './audit/audit.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { HealthModule } from './health/health.module';
 import { BillingModule } from './billing/billing.module';
+import { DoctorsModule } from './doctors/doctors.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { BillingModule } from './billing/billing.module';
     AuthModule,
     UsersModule,
     PatientsModule,
+    DoctorsModule,
     RoomsModule,
     AdmissionsModule,
     VisitsModule,

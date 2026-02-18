@@ -25,6 +25,11 @@ export class RoomsController {
     return this.service.findAllRooms(user.clinicId);
   }
 
+  @Get('grid')
+  getRoomGrid(@CurrentUser() user: any) {
+    return this.service.getRoomGrid(user.clinicId);
+  }
+
   @Get('occupancy')
   getOccupancy(@CurrentUser() user: any) {
     return this.service.getOccupancy(user.clinicId);

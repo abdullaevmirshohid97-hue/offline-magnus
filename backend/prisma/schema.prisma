@@ -47,6 +47,11 @@ enum AuditAction {
   FORCED_RESET
 }
 
+enum Department {
+  DEPT1
+  DEPT2
+}
+
 model User {
   id                  String    @id @default(uuid()) @db.Uuid
   clinicId            String    @map("clinic_id")
@@ -72,6 +77,26 @@ model User {
   @@index([email])
   @@index([role])
   @@map("users")
+}
+
+model Doctor {
+  id        String   @id @default(uuid()) @db.Uuid
+  clinicId  String   @map("clinic_id")
+  firstName String   @map("first_name")
+  lastName  String   @map("last_name")
+  specialty String
+  phone     String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  admissions    Admission[]
+  procedureLogs ProcedureLog[]
+
+  @@index([clinicId])
+  @@index([lastName, firstName])
+  @@index([specialty])
+  @@map("doctors")
 }
 
 model Patient {
@@ -104,19 +129,21 @@ model Patient {
 }
 
 model Room {
-  id        String   @id @default(uuid()) @db.Uuid
-  clinicId  String   @map("clinic_id")
-  name      String
-  floor     Int      @default(1)
-  type      String   @default("GENERAL")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         String     @id @default(uuid()) @db.Uuid
+  clinicId   String     @map("clinic_id")
+  name       String
+  floor      Int        @default(1)
+  type       String     @default("GENERAL")
+  department Department @default(DEPT1)
+  isActive   Boolean    @default(true) @map("is_active")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
 
   beds Bed[]
 
-  @@unique([clinicId, name])
+  @@unique([clinicId, name, department])
   @@index([clinicId])
+  @@index([clinicId, department, floor])
   @@map("rooms")
 }
 
@@ -144,6 +171,7 @@ model Admission {
   clinicId      String          @map("clinic_id")
   patientId     String          @map("patient_id") @db.Uuid
   bedId         String          @map("bed_id") @db.Uuid
+  doctorId      String?         @map("doctor_id") @db.Uuid
   admissionDate DateTime        @default(now()) @map("admission_date")
   dischargeDate DateTime?       @map("discharge_date")
   status        AdmissionStatus @default(ADMITTED)
@@ -152,13 +180,16 @@ model Admission {
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 
-  patient    Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  bed        Bed          @relation(fields: [bedId], references: [id], onDelete: Restrict)
-  dailyVisits DailyVisit[]
+  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  bed           Bed            @relation(fields: [bedId], references: [id], onDelete: Restrict)
+  doctor        Doctor?        @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  dailyVisits   DailyVisit[]
+  procedureLogs ProcedureLog[]
 
   @@index([clinicId])
   @@index([patientId])
   @@index([bedId])
+  @@index([doctorId])
   @@index([status])
   @@index([admissionDate])
   @@map("admissions")
@@ -186,6 +217,29 @@ model DailyVisit {
   @@map("daily_visits")
 }
 
+model ProcedureLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  clinicId    String   @map("clinic_id")
+  admissionId String   @map("admission_id") @db.Uuid
+  procedureId String   @map("procedure_id") @db.Uuid
+  doctorId    String?  @map("doctor_id") @db.Uuid
+  performedAt DateTime @default(now()) @map("performed_at")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  procedure Procedure @relation(fields: [procedureId], references: [id], onDelete: Restrict)
+  doctor    Doctor?   @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+
+  @@index([clinicId])
+  @@index([admissionId])
+  @@index([procedureId])
+  @@index([doctorId])
+  @@index([performedAt])
+  @@map("procedure_logs")
+}
+
 model Procedure {
   id          String   @id @default(uuid()) @db.Uuid
   clinicId    String   @map("clinic_id")
@@ -197,8 +251,9 @@ model Procedure {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  prices       ProcedurePrice[]
-  invoiceItems InvoiceItem[]
+  prices        ProcedurePrice[]
+  invoiceItems  InvoiceItem[]
+  procedureLogs ProcedureLog[]
 
   @@unique([clinicId, code])
   @@index([clinicId])

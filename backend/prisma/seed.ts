@@ -1,117 +1,141 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, Role, Department } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  const existingUsers = await prisma.user.count();
-  if (existingUsers > 0) {
-    console.log('Database already seeded. Updating credentials...');
-    const directorPass = await bcrypt.hash('direktor7377', 12);
-    const receptionPass = await bcrypt.hash('magnus123', 12);
+  const clinicId = 'clinic-001';
 
-    await prisma.user.updateMany({
-      where: { email: 'director@clinic.local' },
+  const existingUsers = await prisma.user.count();
+  if (existingUsers === 0) {
+    const directorPass = await bcrypt.hash('direktor7377', 12);
+    await prisma.user.create({
       data: {
         email: 'azamat7377',
         password: directorPass,
+        firstName: 'Azamat',
+        lastName: 'Director',
+        role: Role.DIRECTOR,
+        clinicId,
         mustChangePassword: true,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
       },
     });
 
-    await prisma.user.updateMany({
-      where: { email: 'reception@clinic.local' },
+    const receptionPass = await bcrypt.hash('magnus123', 12);
+    await prisma.user.create({
       data: {
         email: 'magnus123',
         password: receptionPass,
+        firstName: 'Magnus',
+        lastName: 'Reception',
+        role: Role.RECEPTION,
+        clinicId,
         mustChangePassword: true,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
       },
     });
-
-    const dirUser = await prisma.user.findUnique({ where: { email: 'azamat7377' } });
-    const recUser = await prisma.user.findUnique({ where: { email: 'magnus123' } });
-    if (dirUser) console.log('Director updated: azamat7377 / direktor7377');
-    if (recUser) console.log('Reception updated: magnus123 / magnus123');
-    if (!dirUser && !recUser) console.log('No matching users found to update. Manual update may be needed.');
-    return;
+    console.log('Users seeded: azamat7377 / direktor7377, magnus123 / magnus123');
+  } else {
+    console.log('Users already exist, skipping user seed.');
   }
 
-  const clinicId = 'clinic-001';
+  const existingDoctors = await prisma.doctor.count();
+  if (existingDoctors === 0) {
+    const doctors = [
+      { firstName: 'Akbar', lastName: 'Akbarov', specialty: 'Terapevt', phone: '+998901234567' },
+      { firstName: 'Sardor', lastName: 'Saidov', specialty: 'Kardiolog', phone: '+998901234568' },
+      { firstName: 'Dilnoza', lastName: 'Karimova', specialty: 'Nevropatolog', phone: '+998901234569' },
+      { firstName: 'Bekzod', lastName: 'Tursunov', specialty: 'Xirurg', phone: '+998901234570' },
+      { firstName: 'Malika', lastName: 'Rashidova', specialty: 'Pediatr', phone: '+998901234571' },
+      { firstName: 'Jasur', lastName: 'Umarov', specialty: 'Anesteziolog', phone: '+998901234572' },
+    ];
+    for (const doc of doctors) {
+      await prisma.doctor.create({ data: { ...doc, clinicId } });
+    }
+    console.log(`Seeded ${doctors.length} doctors.`);
+  } else {
+    console.log('Doctors already exist, skipping doctor seed.');
+  }
 
-  const directorPass = await bcrypt.hash('direktor7377', 12);
-  const director = await prisma.user.create({
-    data: {
-      email: 'azamat7377',
-      password: directorPass,
-      firstName: 'Azamat',
-      lastName: 'Director',
-      role: Role.DIRECTOR,
-      clinicId,
-      mustChangePassword: true,
-    },
-  });
+  const existingRooms = await prisma.room.count();
+  if (existingRooms > 3) {
+    console.log('Rooms already seeded (>3 rooms found), skipping room seed.');
+  } else {
+    if (existingRooms > 0) {
+      await prisma.bed.deleteMany({ where: { clinicId } });
+      await prisma.room.deleteMany({ where: { clinicId } });
+      console.log('Cleared old rooms/beds.');
+    }
 
-  const receptionPass = await bcrypt.hash('magnus123', 12);
-  await prisma.user.create({
-    data: {
-      email: 'magnus123',
-      password: receptionPass,
-      firstName: 'Magnus',
-      lastName: 'Reception',
-      role: Role.RECEPTION,
-      clinicId,
-      mustChangePassword: true,
-    },
-  });
+    // Dept 1: 4 floors × 10 rooms × 2 beds = 80 beds
+    for (let floor = 1; floor <= 4; floor++) {
+      for (let roomNum = 1; roomNum <= 10; roomNum++) {
+        const name = `${floor}${roomNum.toString().padStart(2, '0')}`;
+        const room = await prisma.room.create({
+          data: { name, floor, type: 'GENERAL', department: Department.DEPT1, clinicId },
+        });
+        for (let bed = 1; bed <= 2; bed++) {
+          await prisma.bed.create({
+            data: { roomId: room.id, number: `${bed}`, clinicId },
+          });
+        }
+      }
+    }
+    console.log('Dept 1: 40 rooms, 80 beds created.');
 
-  const room1 = await prisma.room.create({
-    data: { name: 'Room 101', floor: 1, type: 'GENERAL', clinicId },
-  });
-  const room2 = await prisma.room.create({
-    data: { name: 'Room 102', floor: 1, type: 'PRIVATE', clinicId },
-  });
-  const room3 = await prisma.room.create({
-    data: { name: 'ICU-1', floor: 2, type: 'ICU', clinicId },
-  });
-
-  for (const room of [room1, room2, room3]) {
-    const bedCount = room.type === 'PRIVATE' ? 1 : room.type === 'ICU' ? 2 : 4;
-    for (let i = 1; i <= bedCount; i++) {
+    // Dept 2: 3 floors × 6 rooms × 2 beds = 36 beds
+    for (let floor = 1; floor <= 3; floor++) {
+      for (let roomNum = 1; roomNum <= 6; roomNum++) {
+        const name = `${floor}${roomNum.toString().padStart(2, '0')}`;
+        const room = await prisma.room.create({
+          data: { name, floor, type: 'GENERAL', department: Department.DEPT2, clinicId },
+        });
+        for (let bed = 1; bed <= 2; bed++) {
+          await prisma.bed.create({
+            data: { roomId: room.id, number: `${bed}`, clinicId },
+          });
+        }
+      }
+    }
+    // Dept 2: 4 Lux rooms × 1 bed = 4 beds
+    for (let luxNum = 1; luxNum <= 4; luxNum++) {
+      const name = `L${luxNum}`;
+      const room = await prisma.room.create({
+        data: { name, floor: 1, type: 'LUX', department: Department.DEPT2, clinicId },
+      });
       await prisma.bed.create({
-        data: { roomId: room.id, number: `${i}`, clinicId },
+        data: { roomId: room.id, number: '1', clinicId },
       });
     }
+    console.log('Dept 2: 22 rooms (18 general + 4 lux), 40 beds created.');
   }
 
-  const procedures = [
-    { code: 'CONS-001', name: 'General Consultation', category: 'Consultation', price: 50000 },
-    { code: 'CONS-002', name: 'Specialist Consultation', category: 'Consultation', price: 100000 },
-    { code: 'LAB-001', name: 'Complete Blood Count', category: 'Laboratory', price: 25000 },
-    { code: 'LAB-002', name: 'Blood Chemistry Panel', category: 'Laboratory', price: 45000 },
-    { code: 'IMG-001', name: 'X-Ray', category: 'Imaging', price: 75000 },
-    { code: 'IMG-002', name: 'Ultrasound', category: 'Imaging', price: 120000 },
-    { code: 'ROOM-001', name: 'Room Charge (General/day)', category: 'Room', price: 150000 },
-    { code: 'ROOM-002', name: 'Room Charge (Private/day)', category: 'Room', price: 300000 },
-    { code: 'ROOM-003', name: 'ICU Charge (per day)', category: 'Room', price: 500000 },
-  ];
-
-  for (const p of procedures) {
-    const proc = await prisma.procedure.create({
-      data: { code: p.code, name: p.name, category: p.category, clinicId },
-    });
-    await prisma.procedurePrice.create({
-      data: { procedureId: proc.id, price: p.price, clinicId },
-    });
+  const existingProcedures = await prisma.procedure.count();
+  if (existingProcedures === 0) {
+    const procedures = [
+      { code: 'CONS-001', name: 'General Consultation', category: 'Consultation', price: 50000 },
+      { code: 'CONS-002', name: 'Specialist Consultation', category: 'Consultation', price: 100000 },
+      { code: 'LAB-001', name: 'Complete Blood Count', category: 'Laboratory', price: 25000 },
+      { code: 'LAB-002', name: 'Blood Chemistry Panel', category: 'Laboratory', price: 45000 },
+      { code: 'IMG-001', name: 'X-Ray', category: 'Imaging', price: 75000 },
+      { code: 'IMG-002', name: 'Ultrasound', category: 'Imaging', price: 120000 },
+      { code: 'ROOM-001', name: 'Room Charge (General/day)', category: 'Room', price: 150000 },
+      { code: 'ROOM-002', name: 'Room Charge (Lux/day)', category: 'Room', price: 400000 },
+      { code: 'ROOM-003', name: 'ICU Charge (per day)', category: 'Room', price: 500000 },
+    ];
+    for (const p of procedures) {
+      const proc = await prisma.procedure.create({
+        data: { code: p.code, name: p.name, category: p.category, clinicId },
+      });
+      await prisma.procedurePrice.create({
+        data: { procedureId: proc.id, price: p.price, clinicId },
+      });
+    }
+    console.log('Procedures seeded.');
   }
 
-  console.log('Seed completed successfully.');
-  console.log('Director login: azamat7377 / direktor7377');
-  console.log('Reception login: magnus123 / magnus123');
-  console.log('Both accounts require password change on first login.');
+  console.log('Seed completed.');
+  console.log('Total rooms: 62 (40 Dept1 + 22 Dept2)');
+  console.log('Total beds: 120 (80 Dept1 + 40 Dept2)');
 }
 
 main()

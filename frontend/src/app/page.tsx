@@ -6,6 +6,7 @@ import { AppCtx, useApp, getTranslations, getLang, setLang as saveLang, getTheme
 import BillingWorkflow from '@/components/BillingWorkflow';
 import DirectorDashboard from '@/components/DirectorDashboard';
 import SecuritySettings from '@/components/SecuritySettings';
+import RoomGrid from '@/components/RoomGrid';
 
 const EyeIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -165,13 +166,12 @@ function MainApp({ user, onLogout }: { user: any; onLogout: () => void }) {
 
   const loadTab = async (tab: string) => {
     setActiveTab(tab);
-    if (tab === 'dashboard' || tab === 'billing') return;
+    if (tab === 'dashboard' || tab === 'billing' || tab === 'rooms' || tab === 'security') return;
     setLoading(true);
     try {
       switch (tab) {
         case 'patients': setPatients(await api('/patients')); break;
         case 'admissions': setAdmissions(await api('/admissions')); break;
-        case 'rooms': setRooms(await api('/rooms')); break;
         case 'invoices': setInvoices(await api('/invoices')); break;
         case 'users': if (user.role === 'DIRECTOR') setUsers(await api('/users')); break;
         case 'audit': if (user.role === 'DIRECTOR') setAuditLogs(await api('/audit')); break;
@@ -297,30 +297,7 @@ function MainApp({ user, onLogout }: { user: any; onLogout: () => void }) {
           </div>
         )}
 
-        {!loading && activeTab === 'rooms' && (
-          <div>
-            <div className="page-header"><h2>{t.rooms.title}</h2></div>
-            <div className="grid grid-2">
-              {rooms.map((room: any) => (
-                <div key={room.id} className="card">
-                  <div className="flex-between mb-4">
-                    <h3 style={{ fontWeight: 700 }}>{room.name}</h3>
-                    <span className="badge badge-blue">{room.type} - {t.rooms.floor} {room.floor}</span>
-                  </div>
-                  <div className="grid grid-4" style={{ gap: 8 }}>
-                    {room.beds?.map((bed: any) => (
-                      <div key={bed.id} style={{ padding: 12, borderRadius: 'var(--radius-sm)', textAlign: 'center', background: bed.isOccupied ? 'var(--danger-light)' : 'var(--success-light)', border: `1px solid ${bed.isOccupied ? 'var(--danger)' : 'var(--success)'}` }}>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{t.rooms.bed} {bed.number}</div>
-                        <div style={{ fontSize: 11, marginTop: 4, color: 'var(--text-secondary)' }}>{bed.isOccupied ? t.rooms.occupied : t.rooms.available}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {rooms.length === 0 && <div className="card"><p className="text-muted">{t.common.noData}</p></div>}
-            </div>
-          </div>
-        )}
+        {!loading && activeTab === 'rooms' && <RoomGrid />}
 
         {!loading && activeTab === 'invoices' && invoices && (
           <div>

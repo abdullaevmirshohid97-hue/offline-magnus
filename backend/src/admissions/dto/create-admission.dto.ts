@@ -9,6 +9,9 @@ export class CreateAdmissionDto {
   bedId: string;
 
   @IsString()
+  doctorId: string;
+
+  @IsString()
   @IsOptional()
   diagnosis?: string;
 
