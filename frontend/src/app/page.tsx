@@ -5,19 +5,27 @@ import { api, setTokens, setUser, clearTokens, getUser, formatCurrency } from '@
 import { AppCtx, useApp, getTranslations, getLang, setLang as saveLang, getTheme, setTheme as saveTheme, Lang, Translations } from '@/lib/i18n';
 import BillingWorkflow from '@/components/BillingWorkflow';
 import DirectorDashboard from '@/components/DirectorDashboard';
+import SecuritySettings from '@/components/SecuritySettings';
 
 function LoginPage({ onLogin, t }: { onLogin: (user: any) => void; t: Translations }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, totpCode: totpCode || undefined }) });
+      if (data.mfaRequired) {
+        setMfaRequired(true);
+        setLoading(false);
+        return;
+      }
       setTokens(data.accessToken, data.refreshToken);
       setUser(data.user);
       onLogin(data.user);
@@ -36,15 +44,78 @@ function LoginPage({ onLogin, t }: { onLogin: (user: any) => void; t: Translatio
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="label">{t.auth.email}</label>
-            <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.auth.email} required />
+            <input className="input" type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.auth.email} required disabled={mfaRequired} />
           </div>
           <div className="form-group">
             <label className="label">{t.auth.password}</label>
-            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t.auth.password} required />
+            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t.auth.password} required disabled={mfaRequired} />
+          </div>
+          {mfaRequired && (
+            <div className="form-group">
+              <label className="label">{t.security?.mfaEnterCode || 'Enter 6-digit code'}</label>
+              <input className="input" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} maxLength={6} placeholder="000000" autoFocus />
+            </div>
+          )}
+          {error && <p className="error-text mb-4">{error}</p>}
+          <button className="btn btn-primary w-full" disabled={loading} type="submit">
+            {loading ? t.auth.signingIn : mfaRequired ? (t.security?.mfaVerifyCode || 'Verify Code') : t.auth.signIn}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ForceChangePassword({ user, onComplete, t }: { user: any; onComplete: (u: any) => void; t: Translations }) {
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (newPassword !== confirmPassword) {
+      setError(t.security?.passwordMismatch || 'Passwords do not match');
+      return;
+    }
+    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setError(t.security?.passwordPolicy || 'Min 8 chars, uppercase, lowercase, number');
+      return;
+    }
+    setLoading(true);
+    try {
+      await api('/auth/change-password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
+      onComplete({ ...user, mustChangePassword: false });
+    } catch (err: any) {
+      setError(err.message || 'Error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="login-container">
+      <div className="login-card">
+        <h1 style={{ fontSize: 20 }}>{t.security?.mustChangePassword || 'You must change your password'}</h1>
+        <p>{t.security?.passwordPolicy || 'Min 8 chars, uppercase, lowercase, number'}</p>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label className="label">{t.security?.currentPassword || 'Current Password'}</label>
+            <input className="input" type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required />
+          </div>
+          <div className="form-group">
+            <label className="label">{t.security?.newPassword || 'New Password'}</label>
+            <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+          </div>
+          <div className="form-group">
+            <label className="label">{t.security?.confirmPassword || 'Confirm Password'}</label>
+            <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
           </div>
           {error && <p className="error-text mb-4">{error}</p>}
           <button className="btn btn-primary w-full" disabled={loading} type="submit">
-            {loading ? t.auth.signingIn : t.auth.signIn}
+            {loading ? t.common.loading : (t.security?.changePassword || 'Change Password')}
           </button>
         </form>
       </div>
@@ -91,6 +162,7 @@ function MainApp({ user, onLogout }: { user: any; onLogout: () => void }) {
         { id: 'billing', label: t.nav.billing },
         { id: 'patients', label: t.nav.patients },
         { id: 'invoices', label: t.nav.invoices },
+        { id: 'security', label: t.security?.title || 'Security' },
       ]
     : [
         { id: 'dashboard', label: t.nav.dashboard },
@@ -101,6 +173,7 @@ function MainApp({ user, onLogout }: { user: any; onLogout: () => void }) {
         { id: 'invoices', label: t.nav.invoices },
         { id: 'users', label: t.nav.users },
         { id: 'audit', label: t.nav.audit },
+        { id: 'security', label: t.security?.title || 'Security' },
       ];
 
   const statusBadge = (status: string) => {
@@ -287,6 +360,8 @@ function MainApp({ user, onLogout }: { user: any; onLogout: () => void }) {
             </div>
           </div>
         )}
+
+        {!loading && activeTab === 'security' && <SecuritySettings user={user} />}
       </div>
     </div>
   );
@@ -335,6 +410,8 @@ export default function Home() {
     <AppCtx.Provider value={{ t, lang, switchLang, theme, toggleTheme }}>
       {!user ? (
         <LoginPage onLogin={(u) => setUserState(u)} t={t} />
+      ) : user.mustChangePassword ? (
+        <ForceChangePassword user={user} onComplete={(updatedUser) => setUserState({ ...user, mustChangePassword: false })} t={t} />
       ) : (
         <MainApp user={user} onLogout={() => setUserState(null)} />
       )}
