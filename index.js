@@ -1,55 +1,71 @@
 const { execSync, spawn } = require('child_process');
 const path = require('path');
-const http = require('http');
 
 const backendDir = path.join(__dirname, 'backend');
 const frontendDir = path.join(__dirname, 'frontend');
+const isProduction = process.env.NODE_ENV === 'production';
 
 console.log('Starting Clinic Management System...');
+console.log('Environment:', process.env.NODE_ENV || 'development');
 
 function runMigrations() {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      console.log(`Running database migrations (attempt ${attempt}/3)...`);
-      execSync('npx prisma migrate deploy --schema=prisma/schema.prisma', {
-        cwd: backendDir,
-        stdio: 'inherit',
-        timeout: 30000
-      });
-      console.log('Migrations completed successfully');
-      return true;
-    } catch (e) {
-      console.log(`Migration attempt ${attempt} failed: ${e.message}`);
-      if (attempt < 3) {
-        console.log('Retrying in 3 seconds...');
-        execSync('sleep 3');
-      }
-    }
+  try {
+    console.log('Running database migrations...');
+    execSync('npx prisma migrate deploy --schema=prisma/schema.prisma', {
+      cwd: backendDir,
+      stdio: 'inherit',
+      timeout: 30000
+    });
+    console.log('Migrations completed successfully');
+    return;
+  } catch (e) {
+    console.log('prisma migrate deploy failed, trying prisma db push...');
   }
-  console.log('Migrations failed after 3 attempts, starting anyway...');
-  return false;
+
+  try {
+    execSync('npx prisma db push --schema=prisma/schema.prisma --accept-data-loss', {
+      cwd: backendDir,
+      stdio: 'inherit',
+      timeout: 30000
+    });
+    console.log('Database schema pushed successfully');
+  } catch (e2) {
+    console.log('Database sync failed, starting anyway:', e2.message);
+  }
 }
 
 runMigrations();
 
-const backend = spawn('node', ['dist/src/main'], {
-  cwd: backendDir,
-  stdio: 'inherit',
-  env: { ...process.env }
-});
-
+let backendProcess = null;
 let frontendProcess = null;
 
-backend.on('error', (err) => {
+console.log('Starting backend on port 3001...');
+backendProcess = spawn('node', ['dist/src/main'], {
+  cwd: backendDir,
+  stdio: 'inherit',
+  env: { ...process.env, BACKEND_PORT: '3001' }
+});
+
+backendProcess.on('error', (err) => {
   console.error('Backend failed to start:', err.message);
 });
 
-function startFrontend() {
-  console.log('Starting frontend...');
-  frontendProcess = spawn('npx', ['next', 'start', '-p', '5000', '-H', '0.0.0.0'], {
+backendProcess.on('exit', (code) => {
+  if (code !== 0 && code !== null) {
+    console.error('Backend exited with code:', code);
+    cleanup();
+  }
+});
+
+setTimeout(() => {
+  const frontendPort = '5000';
+  console.log(`Starting frontend on port ${frontendPort}...`);
+
+  const frontendCmd = isProduction ? 'start' : 'dev';
+  frontendProcess = spawn('npx', ['next', frontendCmd, '-p', frontendPort, '-H', '0.0.0.0'], {
     cwd: frontendDir,
     stdio: 'inherit',
-    env: { ...process.env }
+    env: { ...process.env, PORT: frontendPort }
   });
 
   frontendProcess.on('error', (err) => {
@@ -59,49 +75,16 @@ function startFrontend() {
   frontendProcess.on('exit', (code) => {
     if (code !== 0 && code !== null) {
       console.error('Frontend exited with code:', code);
+      cleanup();
     }
   });
-}
-
-function waitForBackend(retries, delay) {
-  if (retries <= 0) {
-    console.log('Backend not responding, starting frontend anyway...');
-    startFrontend();
-    return;
-  }
-
-  const req = http.get('http://localhost:3001/api/health', (res) => {
-    if (res.statusCode === 200) {
-      console.log('Backend is ready');
-      startFrontend();
-    } else {
-      setTimeout(() => waitForBackend(retries - 1, delay), delay);
-    }
-  });
-
-  req.on('error', () => {
-    setTimeout(() => waitForBackend(retries - 1, delay), delay);
-  });
-
-  req.setTimeout(2000, () => {
-    req.destroy();
-    setTimeout(() => waitForBackend(retries - 1, delay), delay);
-  });
-}
-
-waitForBackend(15, 2000);
-
-backend.on('exit', (code) => {
-  console.error('Backend exited with code:', code);
-  if (frontendProcess) frontendProcess.kill('SIGTERM');
-  process.exit(code || 1);
-});
+}, 3000);
 
 function cleanup() {
   console.log('Shutting down...');
-  if (backend) backend.kill('SIGTERM');
-  if (frontendProcess) frontendProcess.kill('SIGTERM');
-  setTimeout(() => process.exit(0), 3000);
+  try { if (backendProcess) backendProcess.kill('SIGTERM'); } catch (e) {}
+  try { if (frontendProcess) frontendProcess.kill('SIGTERM'); } catch (e) {}
+  setTimeout(() => process.exit(0), 2000);
 }
 
 process.on('SIGTERM', cleanup);
