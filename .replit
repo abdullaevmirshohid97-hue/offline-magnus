@@ -12,7 +12,7 @@ channel = "stable-24_11"
 run = ["node", "index.js"]
 deploymentTarget = "vm"
 ignorePorts = false
-build = ["bash", "-c", "cd backend && npx prisma generate && npm run build && cd ../frontend && npm run build"]
+build = ["bash", "-c", "cd backend && npm ci && npx prisma generate && npm run build && cd ../frontend && npm ci && npm run build"]
 
 [agent]
 expertMode = true

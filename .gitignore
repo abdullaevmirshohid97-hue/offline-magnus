@@ -5,6 +5,7 @@ out/
 *.log
 *.pid
 *.seed
+!*.seed.ts
 .env
 .env.local
 .env.*.local
