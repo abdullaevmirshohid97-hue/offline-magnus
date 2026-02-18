@@ -10,8 +10,9 @@ channel = "stable-24_11"
 
 [deployment]
 run = ["node", "index.js"]
-deploymentTarget = "autoscale"
+deploymentTarget = "vm"
 ignorePorts = false
+build = ["bash", "-c", "cd backend && npx prisma generate && npm run build && cd ../frontend && npm run build"]
 
 [agent]
 expertMode = true
