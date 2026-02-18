@@ -144,6 +144,39 @@ body {
 .input:focus, .select:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
 .input-lg { padding: 14px 18px; font-size: 16px; }
 
+.password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-wrapper .input {
+  padding-right: 44px;
+  width: 100%;
+}
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 6px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: color 0.15s;
+}
+.password-toggle:hover {
+  color: var(--text);
+}
+.password-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
 .label {
   display: block;
   font-size: 13px;

@@ -7,6 +7,35 @@ import BillingWorkflow from '@/components/BillingWorkflow';
 import DirectorDashboard from '@/components/DirectorDashboard';
 import SecuritySettings from '@/components/SecuritySettings';
 
+const EyeIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+    <circle cx="12" cy="12" r="3"/>
+  </svg>
+);
+
+const EyeOffIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+    <line x1="1" y1="1" x2="23" y2="23"/>
+  </svg>
+);
+
+function PasswordInput({ value, onChange, placeholder, required, disabled, className }: {
+  value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder?: string; required?: boolean; disabled?: boolean; className?: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="password-wrapper">
+      <input className={className || "input"} type={show ? "text" : "password"} value={value} onChange={onChange} placeholder={placeholder} required={required} disabled={disabled} />
+      <button type="button" className="password-toggle" onClick={() => setShow(!show)} tabIndex={-1}>
+        {show ? <EyeOffIcon /> : <EyeIcon />}
+      </button>
+    </div>
+  );
+}
+
 function LoginPage({ onLogin, t }: { onLogin: (user: any) => void; t: Translations }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,7 +77,7 @@ function LoginPage({ onLogin, t }: { onLogin: (user: any) => void; t: Translatio
           </div>
           <div className="form-group">
             <label className="label">{t.auth.password}</label>
-            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t.auth.password} required disabled={mfaRequired} />
+            <PasswordInput className="input" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t.auth.password} required disabled={mfaRequired} />
           </div>
           {mfaRequired && (
             <div className="form-group">
@@ -103,15 +132,15 @@ function ForceChangePassword({ user, onComplete, t }: { user: any; onComplete: (
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="label">{t.security?.currentPassword || 'Current Password'}</label>
-            <input className="input" type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required />
+            <PasswordInput className="input" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required />
           </div>
           <div className="form-group">
             <label className="label">{t.security?.newPassword || 'New Password'}</label>
-            <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+            <PasswordInput className="input" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
           </div>
           <div className="form-group">
             <label className="label">{t.security?.confirmPassword || 'Confirm Password'}</label>
-            <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+            <PasswordInput className="input" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
           </div>
           {error && <p className="error-text mb-4">{error}</p>}
           <button className="btn btn-primary w-full" disabled={loading} type="submit">

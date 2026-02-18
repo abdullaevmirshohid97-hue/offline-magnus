@@ -3,6 +3,32 @@ import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/i18n';
 
+const EyeIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+    <circle cx="12" cy="12" r="3"/>
+  </svg>
+);
+
+const EyeOffIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+    <line x1="1" y1="1" x2="23" y2="23"/>
+  </svg>
+);
+
+function PwInput({ value, onChange, required }: { value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; required?: boolean }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="password-wrapper">
+      <input className="input" type={show ? "text" : "password"} value={value} onChange={onChange} required={required} />
+      <button type="button" className="password-toggle" onClick={() => setShow(!show)} tabIndex={-1}>
+        {show ? <EyeOffIcon /> : <EyeIcon />}
+      </button>
+    </div>
+  );
+}
+
 export default function SecuritySettings({ user }: { user: any }) {
   const { t } = useApp();
   const [oldPassword, setOldPassword] = useState('');
@@ -145,15 +171,15 @@ export default function SecuritySettings({ user }: { user: any }) {
           <form onSubmit={handleChangePassword}>
             <div className="form-group">
               <label className="label">{t.security.currentPassword}</label>
-              <input className="input" type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required />
+              <PwInput value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required />
             </div>
             <div className="form-group">
               <label className="label">{t.security.newPassword}</label>
-              <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+              <PwInput value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
             </div>
             <div className="form-group">
               <label className="label">{t.security.confirmPassword}</label>
-              <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+              <PwInput value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
             </div>
             {changeErr && <p className="error-text mb-4">{changeErr}</p>}
             {changeMsg && <p style={{ color: 'var(--success)', fontSize: 13, marginBottom: 16 }}>{changeMsg}</p>}
@@ -179,7 +205,7 @@ export default function SecuritySettings({ user }: { user: any }) {
               </div>
               <div className="form-group">
                 <label className="label">{t.security.newPassword}</label>
-                <input className="input" type="password" value={resetNewPassword} onChange={(e) => setResetNewPassword(e.target.value)} required />
+                <PwInput value={resetNewPassword} onChange={(e) => setResetNewPassword(e.target.value)} required />
               </div>
               {resetErr && <p className="error-text mb-4">{resetErr}</p>}
               {resetMsg && <p style={{ color: 'var(--success)', fontSize: 13, marginBottom: 16 }}>{resetMsg}</p>}
@@ -230,7 +256,7 @@ export default function SecuritySettings({ user }: { user: any }) {
               <div>
                 <div className="form-group">
                   <label className="label">{t.security.mfaConfirmDisable}</label>
-                  <input className="input" type="password" value={disablePassword} onChange={(e) => setDisablePassword(e.target.value)} />
+                  <PwInput value={disablePassword} onChange={(e) => setDisablePassword(e.target.value)} />
                 </div>
                 <div className="flex gap-2">
                   <button className="btn btn-danger" onClick={handleMfaDisable}>{t.security.mfaDisable}</button>
