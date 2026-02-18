@@ -32,11 +32,19 @@ Offline-first clinic management system designed for Windows-based on-prem deploy
 ## Phase 3 Features (Room Grid & Doctors)
 - **Department-Based Rooms**: DEPT1 (4 floors × 10 rooms × 2 beds = 80 beds), DEPT2 (3 floors × 6 rooms × 2 beds + 4 lux rooms × 1 bed = 40 beds)
 - **Room Grid View**: Visual grid with department tabs, floor accordion, color-coded cards (green=full, yellow=partial, white=empty, purple=lux, red=debt)
-- **Doctor Management**: CRUD for doctors with specialty, phone, active status. Director-only create/update.
+- **Doctor Management**: Full CRUD for doctors with specialty, phone, active status. Director-only create/update/deactivate. Inline editing in Settings. Deactivation protection (cannot deactivate doctors with active admissions).
 - **Enhanced Admissions**: Doctor assignment required, lux room max 1 patient, overbooking prevention
 - **Occupancy Dashboard**: Per-department progress bars with total percentage, color legend
 - **Room Detail Panel**: Click room to see bed details, patient info, doctor info, debt warnings, discharge button
 - **Inline Admission**: Select patient + doctor from searchable lists, admit to specific bed
+
+## Phase 4 Features (Doctor Attribution & Analytics)
+- **Mandatory Doctor in Billing**: Doctor must be selected from searchable list during billing. No manual price input - prices come from procedure catalog only.
+- **Doctor Analytics Dashboard**: Per-doctor performance table (active patients, procedures, revenue based on actual billed amounts, avg stay duration). Director-only.
+- **Department Revenue**: 30-day revenue + debt breakdown by DEPT1/DEPT2 on Director Dashboard.
+- **Auto-Print Receipt**: Receipt auto-prints after payment acceptance.
+- **ProcedureLog Attribution**: When billing an admitted patient, ProcedureLog records are created linking procedure → doctor → admission.
+- **Localized Error Messages**: All backend error messages use i18n system (en/ru/uz).
 
 ## Project Structure
 - `/backend` - NestJS API server (TypeScript)
