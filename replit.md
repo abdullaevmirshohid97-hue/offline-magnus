@@ -29,6 +29,15 @@ Offline-first clinic management system designed for Windows-based on-prem deploy
 - **Director Dashboard**: Revenue KPIs, daily procedures, occupancy %, debt summary, top procedures.
 - **Security Settings Page**: Change password, force reset, MFA setup, login history (all roles).
 
+## Phase 3 Features (Room Grid & Doctors)
+- **Department-Based Rooms**: DEPT1 (4 floors × 10 rooms × 2 beds = 80 beds), DEPT2 (3 floors × 6 rooms × 2 beds + 4 lux rooms × 1 bed = 40 beds)
+- **Room Grid View**: Visual grid with department tabs, floor accordion, color-coded cards (green=full, yellow=partial, white=empty, purple=lux, red=debt)
+- **Doctor Management**: CRUD for doctors with specialty, phone, active status. Director-only create/update.
+- **Enhanced Admissions**: Doctor assignment required, lux room max 1 patient, overbooking prevention
+- **Occupancy Dashboard**: Per-department progress bars with total percentage, color legend
+- **Room Detail Panel**: Click room to see bed details, patient info, doctor info, debt warnings, discharge button
+- **Inline Admission**: Select patient + doctor from searchable lists, admit to specific bed
+
 ## Project Structure
 - `/backend` - NestJS API server (TypeScript)
   - `/src/auth` - JWT auth with MFA, lockout, password policy, force-change
@@ -66,8 +75,8 @@ Offline-first clinic management system designed for Windows-based on-prem deploy
   - `backup/` - Daily/weekly backup scripts + restore
   - `DEPLOYMENT.md` - Complete deployment, security, and backup guide
 
-## Database Tables (14 total)
-users (with security fields: failedLoginAttempts, lockedUntil, mustChangePassword, totpSecret, totpEnabled), patients, rooms, beds, admissions, daily_visits, procedures, procedure_prices, invoices, invoice_items, payments, audit_logs
+## Database Tables (16 total)
+users (with security fields: failedLoginAttempts, lockedUntil, mustChangePassword, totpSecret, totpEnabled), patients, doctors, rooms (with department: DEPT1/DEPT2), beds, admissions (with doctorId), daily_visits, procedures, procedure_prices, procedure_logs, invoices, invoice_items, payments, audit_logs
 
 ## Roles
 - DIRECTOR: Full access + MFA + user management + audit + security settings
