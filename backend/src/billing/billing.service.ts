@@ -26,6 +26,11 @@ export class BillingService {
     });
     if (!patient) throw new BadRequestException(t('patient.notFound', lang));
 
+    const doctor = await this.prisma.doctor.findFirst({
+      where: { id: dto.doctorId, clinicId, isActive: true },
+    });
+    if (!doctor) throw new BadRequestException(t('doctor.notFoundOrInactive', lang));
+
     const items = dto.items.map((item) => ({
       clinicId,
       procedureId: item.procedureId,
@@ -71,6 +76,24 @@ export class BillingService {
       });
     }
 
+    const activeAdmission = await this.prisma.admission.findFirst({
+      where: { patientId: dto.patientId, clinicId, status: 'ADMITTED' },
+    });
+
+    if (activeAdmission) {
+      for (const item of dto.items) {
+        await this.prisma.procedureLog.create({
+          data: {
+            clinicId,
+            procedureId: item.procedureId,
+            doctorId: dto.doctorId,
+            admissionId: activeAdmission.id,
+            performedAt: new Date(),
+          },
+        });
+      }
+    }
+
     await this.prisma.auditLog.create({
       data: {
         clinicId,
@@ -78,7 +101,7 @@ export class BillingService {
         action: 'CREATE',
         entity: 'BILLING',
         entityId: invoice.id,
-        newValues: { invoiceNumber: invoice.invoiceNumber, total, paymentAmount: dto.amount },
+        newValues: { invoiceNumber: invoice.invoiceNumber, total, paymentAmount: dto.amount, doctorId: dto.doctorId },
       },
     });
 
@@ -89,6 +112,7 @@ export class BillingService {
         invoiceNumber: invoice.invoiceNumber,
         date: invoice.createdAt,
         patient: { name: `${patient.firstName} ${patient.lastName}`, phone: patient.phone },
+        doctor: { name: `Dr. ${doctor.firstName} ${doctor.lastName}`, specialty: doctor.specialty },
         items: items.map((i) => ({ description: i.description, quantity: i.quantity, unitPrice: i.unitPrice, total: i.total })),
         subtotal,
         discount,

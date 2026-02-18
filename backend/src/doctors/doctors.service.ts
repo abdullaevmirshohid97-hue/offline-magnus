@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateDoctorDto, UpdateDoctorDto } from './dto/create-doctor.dto';
 
@@ -12,9 +12,11 @@ export class DoctorsService {
     });
   }
 
-  async findAll(clinicId: string) {
+  async findAll(clinicId: string, includeInactive = false) {
+    const where: any = { clinicId };
+    if (!includeInactive) where.isActive = true;
     return this.prisma.doctor.findMany({
-      where: { clinicId, isActive: true },
+      where,
       orderBy: { lastName: 'asc' },
     });
   }
@@ -31,5 +33,17 @@ export class DoctorsService {
   async update(id: string, dto: UpdateDoctorDto, clinicId: string) {
     await this.findOne(id, clinicId);
     return this.prisma.doctor.update({ where: { id }, data: dto });
+  }
+
+  async deactivate(id: string, clinicId: string) {
+    const doctor = await this.prisma.doctor.findFirst({
+      where: { id, clinicId },
+      include: { admissions: { where: { status: 'ADMITTED' } } },
+    });
+    if (!doctor) throw new NotFoundException('Doctor not found');
+    if (doctor.admissions.length > 0) {
+      throw new BadRequestException('Cannot deactivate doctor with active admissions');
+    }
+    return this.prisma.doctor.update({ where: { id }, data: { isActive: false } });
   }
 }

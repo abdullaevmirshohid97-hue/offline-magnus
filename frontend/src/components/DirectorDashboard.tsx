@@ -18,6 +18,8 @@ export default function DirectorDashboard() {
   const { t } = useApp();
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [doctorStats, setDoctorStats] = useState<any[]>([]);
+  const [deptRevenue, setDeptRevenue] = useState<any>(null);
 
   useEffect(() => {
     loadStats();
@@ -25,8 +27,14 @@ export default function DirectorDashboard() {
 
   const loadStats = async () => {
     try {
-      const data = await api('/dashboard');
+      const [data, docStats, deptRev] = await Promise.all([
+        api('/dashboard'),
+        api('/dashboard/doctor-stats'),
+        api('/dashboard/department-revenue'),
+      ]);
       setStats(data);
+      setDoctorStats(docStats);
+      setDeptRevenue(deptRev);
     } catch (err) {
       console.error('Failed to load dashboard:', err);
     } finally {
@@ -112,6 +120,75 @@ export default function DirectorDashboard() {
           )}
         </div>
       </div>
+
+      {deptRevenue && (
+        <div className="grid grid-2 mb-4" style={{ marginTop: 16 }}>
+          <div className="card">
+            <h3 style={{ fontWeight: 700, marginBottom: 16 }}>{t.dashboard?.deptRevenue || 'Department Revenue (30d)'}</h3>
+            <div className="grid grid-2" style={{ gap: 16 }}>
+              <div>
+                <div className="text-sm text-muted mb-2">{t.rooms?.dept1 || 'Department 1'}</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--success)' }}>{formatCurrency(deptRevenue.DEPT1?.monthlyRevenue || 0)} {t.common.currency}</div>
+                <div className="text-sm" style={{ color: 'var(--danger)', marginTop: 4 }}>{t.rooms?.debt || 'Debt'}: {formatCurrency(deptRevenue.DEPT1?.totalDebt || 0)} {t.common.currency}</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted mb-2">{t.rooms?.dept2 || 'Department 2'}</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--success)' }}>{formatCurrency(deptRevenue.DEPT2?.monthlyRevenue || 0)} {t.common.currency}</div>
+                <div className="text-sm" style={{ color: 'var(--danger)', marginTop: 4 }}>{t.rooms?.debt || 'Debt'}: {formatCurrency(deptRevenue.DEPT2?.totalDebt || 0)} {t.common.currency}</div>
+              </div>
+            </div>
+          </div>
+          <div className="card">
+            <h3 style={{ fontWeight: 700, marginBottom: 16 }}>{t.dashboard?.debtSummary || 'Debt Summary'}</h3>
+            <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--danger)', marginBottom: 8 }}>{formatCurrency(stats.totalDebt)} {t.common.currency}</div>
+            <div className="text-sm text-muted">{t.dashboard?.pendingInvoices || 'Pending Invoices'}: {stats.pendingInvoices}</div>
+            <div className="flex gap-2" style={{ marginTop: 12 }}>
+              <div style={{ flex: 1, padding: 12, background: 'rgba(239,68,68,0.08)', borderRadius: 'var(--radius-sm)', textAlign: 'center' }}>
+                <div className="text-sm text-muted">{t.rooms?.dept1 || 'Dept 1'}</div>
+                <div style={{ fontWeight: 700, color: 'var(--danger)' }}>{formatCurrency(deptRevenue.DEPT1?.totalDebt || 0)}</div>
+              </div>
+              <div style={{ flex: 1, padding: 12, background: 'rgba(239,68,68,0.08)', borderRadius: 'var(--radius-sm)', textAlign: 'center' }}>
+                <div className="text-sm text-muted">{t.rooms?.dept2 || 'Dept 2'}</div>
+                <div style={{ fontWeight: 700, color: 'var(--danger)' }}>{formatCurrency(deptRevenue.DEPT2?.totalDebt || 0)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {doctorStats.length > 0 && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <h3 style={{ fontWeight: 700, marginBottom: 16 }}>{t.dashboard?.doctorPerformance || 'Doctor Performance'}</h3>
+          <div style={{ overflowX: 'auto' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t.doctors?.name || 'Name'}</th>
+                  <th>{t.doctors?.specialty || 'Specialty'}</th>
+                  <th>{t.dashboard?.activePatients || 'Active Patients'}</th>
+                  <th>{t.dashboard?.totalProcedures || 'Procedures'}</th>
+                  <th>{t.dashboard?.revenue || 'Revenue'}</th>
+                  <th>{t.dashboard?.avgStay || 'Avg Stay (days)'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {doctorStats.map((doc: any) => (
+                  <tr key={doc.id}>
+                    <td style={{ fontWeight: 600 }}>{doc.name}</td>
+                    <td className="text-muted">{doc.specialty}</td>
+                    <td>
+                      <span className="badge badge-green">{doc.activePatients}</span>
+                    </td>
+                    <td>{doc.totalProcedures}</td>
+                    <td style={{ fontWeight: 600, color: 'var(--success)' }}>{formatCurrency(doc.totalRevenue)} {t.common.currency}</td>
+                    <td>{doc.avgStayDays || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

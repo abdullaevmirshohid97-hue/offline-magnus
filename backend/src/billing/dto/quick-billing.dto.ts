@@ -21,6 +21,9 @@ export class QuickBillingDto {
   @IsString()
   patientId: string;
 
+  @IsString()
+  doctorId: string;
+
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => BillingLineDto)

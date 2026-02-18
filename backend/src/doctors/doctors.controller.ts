@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { DoctorsService } from './doctors.service';
 import { CreateDoctorDto, UpdateDoctorDto } from './dto/create-doctor.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -21,8 +21,8 @@ export class DoctorsController {
   }
 
   @Get()
-  findAll(@CurrentUser() user: any) {
-    return this.service.findAll(user.clinicId);
+  findAll(@CurrentUser() user: any, @Query('all') all?: string) {
+    return this.service.findAll(user.clinicId, all === 'true');
   }
 
   @Get(':id')
@@ -34,5 +34,11 @@ export class DoctorsController {
   @Roles(Role.DIRECTOR)
   update(@Param('id') id: string, @Body() dto: UpdateDoctorDto, @CurrentUser() user: any) {
     return this.service.update(id, dto, user.clinicId);
+  }
+
+  @Patch(':id/deactivate')
+  @Roles(Role.DIRECTOR)
+  deactivate(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.deactivate(id, user.clinicId);
   }
 }

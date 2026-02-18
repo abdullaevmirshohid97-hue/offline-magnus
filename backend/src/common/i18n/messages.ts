@@ -31,6 +31,11 @@ const messages: Record<string, Record<Lang, string>> = {
     ru: 'Платёж превышает сумму счёта',
     uz: "To'lov faktura summasidan oshib ketdi",
   },
+  'doctor.notFoundOrInactive': {
+    en: 'Doctor not found or inactive',
+    ru: 'Врач не найден или неактивен',
+    uz: 'Shifokor topilmadi yoki nofaol',
+  },
   'procedure.notFound': {
     en: 'Procedure not found',
     ru: 'Процедура не найдена',

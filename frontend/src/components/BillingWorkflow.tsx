@@ -44,18 +44,25 @@ export default function BillingWorkflow({ user }: { user: any }) {
   const [showReceipt, setShowReceipt] = useState(false);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickPatient, setQuickPatient] = useState({ firstName: '', lastName: '', phone: '', gender: 'MALE', dateOfBirth: '' });
+  const [doctors, setDoctors] = useState<any[]>([]);
+  const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
+  const [doctorSearch, setDoctorSearch] = useState('');
 
   const searchRef = useRef<HTMLInputElement>(null);
   const payBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    loadProcedures();
+    loadData();
   }, []);
 
-  const loadProcedures = async () => {
+  const loadData = async () => {
     try {
-      const data = await api('/procedures');
-      setProcedures(data);
+      const [procData, docData] = await Promise.all([
+        api('/procedures'),
+        api('/doctors'),
+      ]);
+      setProcedures(procData);
+      setDoctors(Array.isArray(docData) ? docData : []);
     } catch {}
   };
 
@@ -93,9 +100,6 @@ export default function BillingWorkflow({ user }: { user: any }) {
     setLines(lines.filter((_, i) => i !== idx));
   };
 
-  const updateLine = (idx: number, field: keyof LineItem, value: number) => {
-    setLines(lines.map((l, i) => i === idx ? { ...l, [field]: value } : l));
-  };
 
   const subtotal = lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
   const grandTotal = subtotal - discount;
@@ -103,6 +107,7 @@ export default function BillingWorkflow({ user }: { user: any }) {
   const handlePayment = async () => {
     if (!selectedPatient) { setError(t.billing.patientRequired); return; }
     if (lines.length === 0) { setError(t.billing.procedureRequired); return; }
+    if (!selectedDoctor) { setError(t.rooms?.doctorRequired || 'Doctor is required'); return; }
 
     setLoading(true);
     setError('');
@@ -111,6 +116,7 @@ export default function BillingWorkflow({ user }: { user: any }) {
         method: 'POST',
         body: JSON.stringify({
           patientId: selectedPatient.id,
+          doctorId: selectedDoctor.id,
           items: lines,
           amount: grandTotal,
           paymentMethod,
@@ -124,6 +130,7 @@ export default function BillingWorkflow({ user }: { user: any }) {
       });
       setStep('done');
       setShowReceipt(true);
+      setTimeout(() => window.print(), 500);
     } catch (err: any) {
       setError(err.message || t.auth.loginFailed);
     } finally {
@@ -133,6 +140,8 @@ export default function BillingWorkflow({ user }: { user: any }) {
 
   const resetForm = () => {
     setSelectedPatient(null);
+    setSelectedDoctor(null);
+    setDoctorSearch('');
     setLines([]);
     setDiscount(0);
     setPaymentMethod('CASH');
@@ -278,7 +287,7 @@ export default function BillingWorkflow({ user }: { user: any }) {
                           type="number"
                           min={1}
                           value={line.quantity}
-                          onChange={(e) => updateLine(idx, 'quantity', parseInt(e.target.value) || 1)}
+                          onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, quantity: parseInt(e.target.value) || 1 } : l))}
                           style={{ width: 70, padding: '6px 8px' }}
                         />
                         <span className="text-muted">{formatCurrency(line.unitPrice)}</span>
@@ -289,6 +298,41 @@ export default function BillingWorkflow({ user }: { user: any }) {
                   </div>
                 )}
               </>
+            )}
+
+            {(step === 'procedures' || step === 'payment') && (
+              <div style={{ marginBottom: 16 }}>
+                <label className="label">{t.rooms?.selectDoctor || 'Select Doctor'}</label>
+                {selectedDoctor ? (
+                  <div className="flex-between" style={{ padding: '10px 16px', background: 'var(--primary-light)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--primary)' }}>
+                    <div>
+                      <span style={{ fontWeight: 600 }}>Dr. {selectedDoctor.firstName} {selectedDoctor.lastName}</span>
+                      <span className="text-muted" style={{ marginLeft: 12 }}>{selectedDoctor.specialty}</span>
+                    </div>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setSelectedDoctor(null)}>x</button>
+                  </div>
+                ) : (
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      className="input"
+                      placeholder={t.rooms?.searchDoctor || 'Search doctor...'}
+                      value={doctorSearch}
+                      onChange={(e) => setDoctorSearch(e.target.value)}
+                    />
+                    <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', zIndex: 50, maxHeight: 200, overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
+                      {doctors
+                        .filter(d => !doctorSearch || `${d.firstName} ${d.lastName} ${d.specialty}`.toLowerCase().includes(doctorSearch.toLowerCase()))
+                        .slice(0, 6)
+                        .map((d: any) => (
+                          <div key={d.id} className="patient-search-item" onClick={() => { setSelectedDoctor(d); setDoctorSearch(''); }}>
+                            <div style={{ fontWeight: 500 }}>Dr. {d.firstName} {d.lastName}</div>
+                            <div className="text-xs text-muted">{d.specialty}</div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
             {error && <p className="error-text mt-4">{error}</p>}
@@ -341,7 +385,7 @@ export default function BillingWorkflow({ user }: { user: any }) {
             ref={payBtnRef}
             className="btn btn-success btn-lg w-full mt-4"
             onClick={handlePayment}
-            disabled={loading || !selectedPatient || lines.length === 0}
+            disabled={loading || !selectedPatient || lines.length === 0 || !selectedDoctor}
             style={{ marginTop: 'auto', paddingTop: 16, paddingBottom: 16 }}
           >
             {loading ? t.billing.processing : t.billing.acceptPayment}

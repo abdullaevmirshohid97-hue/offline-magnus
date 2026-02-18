@@ -55,15 +55,90 @@ export default function SecuritySettings({ user }: { user: any }) {
   const [disablePassword, setDisablePassword] = useState('');
   const [showDisable, setShowDisable] = useState(false);
 
+  const [doctors, setDoctors] = useState<any[]>([]);
+  const [showAddDoctor, setShowAddDoctor] = useState(false);
+  const [editingDoc, setEditingDoc] = useState<any>(null);
+  const [newDoc, setNewDoc] = useState({ firstName: '', lastName: '', specialty: '', phone: '' });
+  const [docMsg, setDocMsg] = useState('');
+  const [docErr, setDocErr] = useState('');
+
   const isDirector = user.role === 'DIRECTOR';
+
+  const loadDoctors = async () => {
+    try {
+      const data = await api('/doctors?all=true');
+      setDoctors(Array.isArray(data) ? data : []);
+    } catch {}
+  };
 
   useEffect(() => {
     if (isDirector) {
       api('/users').then(setUsers).catch(() => {});
       api('/auth/login-history').then((data) => setLoginHistory(Array.isArray(data) ? data : data.data || [])).catch(() => {});
       api('/auth/profile').then((data) => setMfaEnabled(!!data.totpEnabled)).catch(() => {});
+      loadDoctors();
     }
   }, [isDirector]);
+
+  const handleAddDoctor = async () => {
+    setDocErr('');
+    setDocMsg('');
+    if (!newDoc.firstName || !newDoc.lastName || !newDoc.specialty) {
+      setDocErr('All fields required');
+      return;
+    }
+    try {
+      await api('/doctors', { method: 'POST', body: JSON.stringify(newDoc) });
+      setDocMsg(t.doctors.doctorAdded);
+      setNewDoc({ firstName: '', lastName: '', specialty: '', phone: '' });
+      setShowAddDoctor(false);
+      loadDoctors();
+    } catch (err: any) {
+      setDocErr(err.message || 'Error');
+    }
+  };
+
+  const handleToggleDoctor = async (doc: any) => {
+    setDocErr('');
+    setDocMsg('');
+    try {
+      if (doc.isActive) {
+        await api(`/doctors/${doc.id}/deactivate`, { method: 'PATCH' });
+      } else {
+        await api(`/doctors/${doc.id}`, { method: 'PATCH', body: JSON.stringify({ isActive: true }) });
+      }
+      setDocMsg(t.doctors.doctorUpdated);
+      loadDoctors();
+    } catch (err: any) {
+      setDocErr(err.message || t.doctors.cannotDeactivate);
+    }
+  };
+
+  const startEditDoctor = (doc: any) => {
+    setEditingDoc({ ...doc });
+  };
+
+  const handleEditDoctor = async () => {
+    if (!editingDoc) return;
+    setDocErr('');
+    setDocMsg('');
+    try {
+      await api(`/doctors/${editingDoc.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          firstName: editingDoc.firstName,
+          lastName: editingDoc.lastName,
+          specialty: editingDoc.specialty,
+          phone: editingDoc.phone,
+        }),
+      });
+      setDocMsg(t.doctors.doctorUpdated);
+      setEditingDoc(null);
+      loadDoctors();
+    } catch (err: any) {
+      setDocErr(err.message || 'Error');
+    }
+  };
 
   const validatePassword = (pw: string) => {
     return pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
@@ -267,6 +342,102 @@ export default function SecuritySettings({ user }: { user: any }) {
           </div>
         )}
       </div>
+
+      {isDirector && (
+        <div style={{ marginTop: 20 }}>
+          <div className="card">
+            <div className="flex-between mb-4">
+              <div>
+                <h3 style={{ fontWeight: 700, marginBottom: 4 }}>{t.doctors.manageDoctors}</h3>
+                <p className="text-sm text-muted">{t.doctors.manageDesc}</p>
+              </div>
+              <button className="btn btn-primary btn-sm" onClick={() => setShowAddDoctor(true)}>+ {t.doctors.addDoctor}</button>
+            </div>
+
+            {docErr && <p className="error-text mb-4">{docErr}</p>}
+            {docMsg && <p style={{ color: 'var(--success)', fontSize: 13, marginBottom: 16 }}>{docMsg}</p>}
+
+            {showAddDoctor && (
+              <div style={{ padding: 16, background: 'var(--bg-secondary)', borderRadius: 'var(--radius-sm)', marginBottom: 16, border: '1px solid var(--border)' }}>
+                <div className="grid grid-2" style={{ gap: 12, marginBottom: 12 }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="label">{t.doctors.firstName}</label>
+                    <input className="input" value={newDoc.firstName} onChange={(e) => setNewDoc({ ...newDoc, firstName: e.target.value })} />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="label">{t.doctors.lastName}</label>
+                    <input className="input" value={newDoc.lastName} onChange={(e) => setNewDoc({ ...newDoc, lastName: e.target.value })} />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="label">{t.doctors.specialty}</label>
+                    <input className="input" value={newDoc.specialty} onChange={(e) => setNewDoc({ ...newDoc, specialty: e.target.value })} />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="label">{t.doctors.phone}</label>
+                    <input className="input" value={newDoc.phone} onChange={(e) => setNewDoc({ ...newDoc, phone: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button className="btn btn-primary btn-sm" onClick={handleAddDoctor}>{t.common.save}</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setShowAddDoctor(false)}>{t.common.cancel}</button>
+                </div>
+              </div>
+            )}
+
+            <table>
+              <thead>
+                <tr>
+                  <th>{t.doctors.name}</th>
+                  <th>{t.doctors.specialty}</th>
+                  <th>{t.doctors.phone}</th>
+                  <th>{t.common.status}</th>
+                  <th>{t.common.actions}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {doctors.length === 0 && (
+                  <tr><td colSpan={5} className="text-center text-muted" style={{ padding: 32 }}>{t.common.noData}</td></tr>
+                )}
+                {doctors.map((doc: any) => (
+                  editingDoc && editingDoc.id === doc.id ? (
+                    <tr key={doc.id}>
+                      <td><input className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={editingDoc.firstName + ' ' + editingDoc.lastName} onChange={(e) => { const [f, ...l] = e.target.value.split(' '); setEditingDoc({ ...editingDoc, firstName: f || '', lastName: l.join(' ') || '' }); }} /></td>
+                      <td><input className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={editingDoc.specialty} onChange={(e) => setEditingDoc({ ...editingDoc, specialty: e.target.value })} /></td>
+                      <td><input className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={editingDoc.phone || ''} onChange={(e) => setEditingDoc({ ...editingDoc, phone: e.target.value })} /></td>
+                      <td><span className={`badge ${doc.isActive ? 'badge-green' : 'badge-red'}`}>{doc.isActive ? t.doctors.active : t.doctors.inactive}</span></td>
+                      <td>
+                        <div className="flex gap-2">
+                          <button className="btn btn-primary btn-sm" onClick={handleEditDoctor}>{t.common.save}</button>
+                          <button className="btn btn-ghost btn-sm" onClick={() => setEditingDoc(null)}>{t.common.cancel}</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={doc.id}>
+                      <td style={{ fontWeight: 600 }}>Dr. {doc.firstName} {doc.lastName}</td>
+                      <td>{doc.specialty}</td>
+                      <td className="text-muted">{doc.phone || '-'}</td>
+                      <td>
+                        <span className={`badge ${doc.isActive ? 'badge-green' : 'badge-red'}`}>
+                          {doc.isActive ? t.doctors.active : t.doctors.inactive}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="flex gap-2">
+                          <button className="btn btn-ghost btn-sm" onClick={() => startEditDoctor(doc)}>{t.common.edit}</button>
+                          <button className={`btn btn-sm ${doc.isActive ? 'btn-danger' : 'btn-primary'}`} onClick={() => handleToggleDoctor(doc)}>
+                            {doc.isActive ? t.doctors.deactivate : t.doctors.activate}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {isDirector && (
         <div style={{ marginTop: 20 }}>
