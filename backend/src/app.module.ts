@@ -1,0 +1,33 @@
+import { Module } from '@nestjs/common';
+import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { PatientsModule } from './patients/patients.module';
+import { RoomsModule } from './rooms/rooms.module';
+import { AdmissionsModule } from './admissions/admissions.module';
+import { VisitsModule } from './visits/visits.module';
+import { ProceduresModule } from './procedures/procedures.module';
+import { InvoicesModule } from './invoices/invoices.module';
+import { PaymentsModule } from './payments/payments.module';
+import { AuditModule } from './audit/audit.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { HealthModule } from './health/health.module';
+
+@Module({
+  imports: [
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    PatientsModule,
+    RoomsModule,
+    AdmissionsModule,
+    VisitsModule,
+    ProceduresModule,
+    InvoicesModule,
+    PaymentsModule,
+    AuditModule,
+    DashboardModule,
+    HealthModule,
+  ],
+})
+export class AppModule {}
