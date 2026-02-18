@@ -1,91 +1,91 @@
-const { execSync, spawn } = require('child_process');
+const { execSync } = require('child_process');
 const path = require('path');
+const http = require('http');
+const { parse } = require('url');
 
 const backendDir = path.join(__dirname, 'backend');
 const frontendDir = path.join(__dirname, 'frontend');
-const isProduction = process.env.NODE_ENV === 'production';
+const PORT = parseInt(process.env.PORT || '5000', 10);
 
 console.log('Starting Clinic Management System...');
-console.log('Environment:', process.env.NODE_ENV || 'development');
 
 function runMigrations() {
   try {
-    console.log('Running database migrations...');
     execSync('npx prisma migrate deploy --schema=prisma/schema.prisma', {
-      cwd: backendDir,
-      stdio: 'inherit',
-      timeout: 30000
+      cwd: backendDir, stdio: 'inherit', timeout: 30000
     });
-    console.log('Migrations completed successfully');
+    console.log('Migrations completed');
     return;
   } catch (e) {
-    console.log('prisma migrate deploy failed, trying prisma db push...');
+    console.log('migrate deploy failed, trying db push...');
   }
-
   try {
     execSync('npx prisma db push --schema=prisma/schema.prisma --accept-data-loss', {
-      cwd: backendDir,
-      stdio: 'inherit',
-      timeout: 30000
+      cwd: backendDir, stdio: 'inherit', timeout: 30000
     });
-    console.log('Database schema pushed successfully');
+    console.log('Database schema pushed');
   } catch (e2) {
-    console.log('Database sync failed, starting anyway:', e2.message);
+    console.log('Database sync failed, starting anyway');
   }
 }
 
 runMigrations();
 
-let backendProcess = null;
-let frontendProcess = null;
+async function start() {
+  const { NestFactory } = require(path.join(backendDir, 'node_modules/@nestjs/core'));
+  const { AppModule } = require(path.join(backendDir, 'dist/src/app.module'));
+  const { ValidationPipe } = require(path.join(backendDir, 'node_modules/@nestjs/common'));
 
-console.log('Starting backend on port 3001...');
-backendProcess = spawn('node', ['dist/src/main'], {
-  cwd: backendDir,
-  stdio: 'inherit',
-  env: { ...process.env, BACKEND_PORT: '3001' }
-});
-
-backendProcess.on('error', (err) => {
-  console.error('Backend failed to start:', err.message);
-});
-
-backendProcess.on('exit', (code) => {
-  if (code !== 0 && code !== null) {
-    console.error('Backend exited with code:', code);
-    cleanup();
-  }
-});
-
-setTimeout(() => {
-  const frontendPort = '5000';
-  console.log(`Starting frontend on port ${frontendPort}...`);
-
-  const frontendCmd = isProduction ? 'start' : 'dev';
-  frontendProcess = spawn('npx', ['next', frontendCmd, '-p', frontendPort, '-H', '0.0.0.0'], {
-    cwd: frontendDir,
-    stdio: 'inherit',
-    env: { ...process.env, PORT: frontendPort }
+  const next = require(path.join(frontendDir, 'node_modules/next'));
+  const nextApp = next({
+    dev: process.env.NODE_ENV !== 'production',
+    dir: frontendDir,
+    port: PORT,
+    hostname: '0.0.0.0'
   });
+  const nextHandler = nextApp.getRequestHandler();
 
-  frontendProcess.on('error', (err) => {
-    console.error('Frontend failed to start:', err.message);
-  });
+  await nextApp.prepare();
+  console.log('Next.js ready');
 
-  frontendProcess.on('exit', (code) => {
-    if (code !== 0 && code !== null) {
-      console.error('Frontend exited with code:', code);
-      cleanup();
+  const nestApp = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  nestApp.setGlobalPrefix('api');
+  nestApp.useGlobalPipes(new ValidationPipe({
+    whitelist: true, forbidNonWhitelisted: true,
+    transform: true, transformOptions: { enableImplicitConversion: true }
+  }));
+  nestApp.enableCors({ origin: true, credentials: true });
+
+  const nestInstance = nestApp.getHttpAdapter().getInstance();
+  await nestApp.init();
+  console.log('NestJS ready');
+
+  const server = http.createServer((req, res) => {
+    const parsedUrl = parse(req.url, true);
+
+    if (parsedUrl.pathname.startsWith('/api/') || parsedUrl.pathname === '/api') {
+      nestInstance(req, res);
+    } else {
+      nextHandler(req, res, parsedUrl);
     }
   });
-}, 3000);
 
-function cleanup() {
-  console.log('Shutting down...');
-  try { if (backendProcess) backendProcess.kill('SIGTERM'); } catch (e) {}
-  try { if (frontendProcess) frontendProcess.kill('SIGTERM'); } catch (e) {}
-  setTimeout(() => process.exit(0), 2000);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Clinic System running on port ${PORT}`);
+  });
+
+  function cleanup() {
+    console.log('Shutting down...');
+    server.close();
+    nestApp.close();
+    setTimeout(() => process.exit(0), 2000);
+  }
+
+  process.on('SIGTERM', cleanup);
+  process.on('SIGINT', cleanup);
 }
 
-process.on('SIGTERM', cleanup);
-process.on('SIGINT', cleanup);
+start().catch(err => {
+  console.error('Failed to start:', err);
+  process.exit(1);
+});
