@@ -54,8 +54,17 @@ async function refreshAccessToken(): Promise<boolean> {
   }
 }
 
+export function getLangHeader(): string {
+  if (typeof window === 'undefined') return 'en';
+  return localStorage.getItem('lang') || 'en';
+}
+
 export async function api(path: string, options: RequestInit = {}) {
-  const headers: any = { 'Content-Type': 'application/json', ...options.headers };
+  const headers: any = {
+    'Content-Type': 'application/json',
+    'Accept-Language': getLangHeader(),
+    ...options.headers,
+  };
   if (tokens.accessToken) headers.Authorization = `Bearer ${tokens.accessToken}`;
 
   let res = await fetch(`${API_BASE}${path}`, { ...options, headers });
@@ -74,4 +83,9 @@ export async function api(path: string, options: RequestInit = {}) {
   }
 
   return res.json();
+}
+
+export function formatCurrency(amount: number | string): string {
+  const num = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
